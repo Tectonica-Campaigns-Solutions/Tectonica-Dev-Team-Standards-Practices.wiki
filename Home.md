@@ -11,7 +11,6 @@ Welcome to our comprehensive guide for Jamstack development with NextJS, DatoCMS
 ### 🏗️ Architecture & Patterns
 - [Project Structure Standards](Project-Structure)
 - [Component Architecture](Component-Architecture)
-- [API Design Guidelines](API-Design)
 
 ### 💻 Development Standards
 - [TypeScript/JavaScript Style Guide](Style-Guide)
