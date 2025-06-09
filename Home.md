@@ -5,7 +5,7 @@ Welcome to our comprehensive guide for Jamstack development with NextJS, DatoCMS
 ## 📚 Documentation Sections
 
 ### 🚀 Getting Started
-- [Development Environment Setup](Development-Environment-Setup)
+- [Development Environment Setup](Local-Development-Setup)
 - [Project Initialization Guide](Project-Initialization)
 - [Team Onboarding Checklist](Onboarding-Checklist)
 
