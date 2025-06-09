@@ -25,6 +25,7 @@ Welcome to our comprehensive guide for Jamstack development with NextJS, DatoCMS
 - [Code Review Checklist](Code-Review-Checklist)
 
 ### 📦 Build & Deployment
+- [Git Workflow](Git-Workflow)
 - [Build Optimization](Build-Optimization)
 - [Environment Configuration](Environment-Configuration)
 - [Netlify Deployment Guide](Netlify-Deployment)
