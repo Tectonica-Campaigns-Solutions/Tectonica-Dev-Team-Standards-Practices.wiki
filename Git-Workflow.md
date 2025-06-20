@@ -302,7 +302,6 @@ Closes #(issue number)
 const expensiveValue = useMemo(() => calculateValue(data), [data]);
 ```
 This would improve performance when the component re-renders.
-```
 
 ### For Authors
 
