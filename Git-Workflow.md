@@ -9,6 +9,7 @@ This guide defines our Git workflow standards for team collaboration. It covers 
 - [Commit Standards](#commit-standards)
 - [Pull Request Process](#pull-request-process)
 - [Code Review Guidelines](#code-review-guidelines)
+- [Main Branch Protection Policy](#main-branch-protection-policy)
 - [Merge Strategies](#merge-strategies)
 - [Release Management](#release-management)
 - [Hotfix Process](#hotfix-process)
@@ -310,6 +311,187 @@ This would improve performance when the component re-renders."
 3. **Update PR description if scope changes**
 4. **Request re-review after changes**
 5. **Don't take feedback personally**
+
+## Main Branch Protection Policy
+
+### Protection Rules Configuration
+
+Navigate to **Settings → Branches → Add rule** and configure:
+
+```yaml
+Branch name pattern: main
+
+Protect matching branches:
+  ✅ Require a pull request before merging
+    ✅ Require approvals: 2
+    ✅ Dismiss stale pull request approvals when new commits are pushed
+    ✅ Require review from CODEOWNERS
+    ✅ Restrict who can dismiss pull request reviews
+    
+  ✅ Require status checks to pass before merging
+    ✅ Require branches to be up to date before merging
+    Required status checks:
+      - build
+      - test
+      - lint
+      - security-scan
+      - coverage
+      
+  ✅ Require conversation resolution before merging
+  
+  ✅ Require signed commits
+  
+  ✅ Require linear history
+  
+  ✅ Include administrators
+  
+  ✅ Restrict who can push to matching branches
+    Allowed actors:
+      - release-bot
+      - senior-developers team
+      
+  ❌ Allow force pushes (Never enable)
+  ❌ Allow deletions (Never enable)
+```
+
+### Additional Security Settings
+
+```yaml
+# .github/CODEOWNERS
+# Global owners
+* @company/senior-developers
+
+# Frontend code
+/src/components/ @company/frontend-team
+/src/pages/ @company/frontend-team
+/src/styles/ @company/frontend-team
+
+# Backend/API code
+/src/api/ @company/backend-team
+/src/lib/auth/ @company/security-team
+
+# Infrastructure
+/.github/ @company/devops-team
+/docker/ @company/devops-team
+/scripts/ @company/devops-team
+
+# Documentation
+*.md @company/documentation-team
+/docs/ @company/documentation-team
+```
+
+### Automated Protection Checks
+
+```yaml
+# .github/workflows/protection-checks.yml
+name: Branch Protection Checks
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+jobs:
+  verify-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check PR size
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const { additions, deletions, changed_files } = pr;
+            
+            if (additions + deletions > 1000) {
+              core.setFailed('PR too large. Please break into smaller PRs.');
+            }
+            
+            if (changed_files > 50) {
+              core.setFailed('Too many files changed. Please break into smaller PRs.');
+            }
+      
+      - name: Verify commit signatures
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          git verify-commit HEAD~${{ github.event.pull_request.commits }}..HEAD
+      
+      - name: Check for merge commits
+        run: |
+          if git log --format=%P -n 1 HEAD | grep -q " "; then
+            echo "::error::Merge commits are not allowed. Please rebase your branch."
+            exit 1
+          fi
+      
+      - name: Validate branch naming
+        run: |
+          BRANCH="${{ github.head_ref }}"
+          if ! echo "$BRANCH" | grep -qE '^(feature|bugfix|hotfix|release)/[0-9]+-[a-z0-9-]+$'; then
+            echo "::error::Branch name doesn't follow naming convention: type/issue-number-description"
+            exit 1
+          fi
+
+  security-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Check for secrets
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: ./
+          base: ${{ github.event.pull_request.base.sha }}
+          head: ${{ github.event.pull_request.head.sha }}
+      
+      - name: Check dependencies
+        run: |
+          npm audit --audit-level=high
+          
+  require-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Check test coverage for new files
+        run: |
+          # Get list of new/modified JS/TS files
+          FILES=$(git diff --name-only ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }} | grep -E '\.(js|jsx|ts|tsx)$' | grep -v test | grep -v spec)
+          
+          # Check each file has a corresponding test
+          for file in $FILES; do
+            test_file="${file%.*}.test.${file##*.}"
+            spec_file="${file%.*}.spec.${file##*.}"
+            
+            if [[ ! -f "$test_file" && ! -f "$spec_file" ]]; then
+              echo "::warning::No test file found for $file"
+            fi
+          done
+```
+
+### Emergency Override Process
+
+For critical hotfixes that need to bypass protection:
+
+1. **Create Override Request**
+   ```bash
+   # Create issue using template
+   gh issue create \
+     --title "Branch Protection Override: Critical Hotfix" \
+     --body-file .github/ISSUE_TEMPLATE/protection-override.md \
+     --label "emergency,override"
+   ```
+
+2. **Temporary Rule Adjustment**
+   - Two senior developers must approve
+   - DevOps team temporarily adjusts rules
+   - Changes are logged and audited
+   - Rules are restored immediately after merge
+
+3. **Post-Merge Requirements**
+   - Incident report filed
+   - Root cause analysis conducted
+   - Process improvement implemented
 
 ## Merge Strategies
 
@@ -656,6 +838,3 @@ git cherry-pick <start-hash>..<end-hash>
 - [Release Management](Release-Management)
 - [CI/CD Pipeline](CICD-Pipeline)
 - [Development Standards](Development-Standards)
-
-## Last Updated
-June 9, 2025 - Comprehensive Git workflow guide created
